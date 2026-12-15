@@ -1,5 +1,34 @@
 # 变更记录
 
+## v2.6.0（2026-12-16）· 统一旗舰暗黑工作站 UI、可拖拽三栏 Pro 工作台与 Three.js WebGL2 3D 空间轨迹
+
+- **全栈设计体系升级（对齐 Rerun.io `re_ui` + Foxglove Studio + Linear）**：
+  - 全站切换至默认 Obsidian 暗黑工作站色板（`#0b0d10` 画布、`#111419` 面板、1px 细线边框与 `#38bdf8` 电光青强调色，一键仍可切回浅色主题），与上游采集端 `RoboCollect Station v0.4.0` 共享同一套视觉语法；
+  - 保留 4 步向导（导入对齐 → 体检洗片 → 标注切段 → 终检导出）作为新手默认首屏入口，并修复 Tailwind v4 类控暗黑模式在状态标签与健康矩阵上的对比度细节。
+- **Pro 专业工作台可拖拽三栏停靠（`react-resizable-panels`）与 Three.js WebGL2 交互式 3D 轨迹**：
+  - 专业模式升级为可自由拖动宽度的三栏停靠工作台（左轨迹列表 / 中多摄视频与 uPlot 波形 / 右检查器）；
+  - 原 2D Canvas 伪 3D 轨迹全面升级为真正的 **Three.js WebGL2 交互式 3D 空间轨迹**（支持 OrbitControls 拖拽旋转/滚轮缩放、感知色带渐变、实时联动视频播放头与落地投影线、以及**可点击高亮的绯红异常球体**一键跳转到突变帧），并在检查器中默认展开；
+  - 新增跨平台 CI 路径与固定单摄样本修复（修复非 Windows 上 `W:\` 映射盘路径校验与 `fetch-sample` 单摄清单校验）。
+
+## v2.5.0（2026-12-15）· 官方 MCP Server（`robodata[mcp]` / `robodata mcp`）
+
+- **新增官方 MCP Server 可选扩展（`pip install "robodata-workbench[mcp]"` / `[all]`，核心 CLI 保持零侵入）**：
+  - 基于官方 Python `mcp` SDK（`FastMCP`）通过 `stdio` 暴露 **12 个领域聚合强类型工具**与 **2 个内置工作流 Prompt**，支持 Claude Desktop、Cursor、Antigravity 等任意 MCP 客户端直接调用；
+  - **深度全覆盖 Studio 引擎能力（混合会话模型）**：支持 `open_or_list_sessions` 持 `session_id` 连续迭代修片/导出，也支持直接传 `data_root` 一步直查；覆盖 `doctor`、6 格式自动探测（`detect_and_inspect_dataset`）、23+1 质检与第 4 层数据集毒性洞察（`run_quality_check`）、单集诊断与密集视觉扫描（`diagnose_episode`）、无损配方编辑与批处理（`edit_recipe`）、声明式自定义厂规管理（`manage_custom_rules`）、VLM 语义巡检/自动分段/语义检索及无 Key 离线降级（`vlm_assistant`）、3D 轨迹提取与资产库扫描打标（`spatial_and_catalog`）、多格式变换导出（`export_dataset`）、安全多集合并（`merge_datasets`）以及运行历史/GC/批量队列管理（`manage_runs_and_batch`）；
+  - **协议级与参数级双保险**：所有只读/破坏性工具声明标准 MCP `ToolAnnotations`（`readOnlyHint` / `destructiveHint`）；涉及磁盘写出的操作（`export`、`merge`、`gc_apply`、`batch_start`）强制校验 `confirm=true`，源数据保持 100% 只读零拷贝。
+
+## v2.4.5（2026-12-15）· 自适应零奈奎斯特几何平滑、平滑后残余复核与云端消融验证
+
+- **纯 NumPy 自适应零奈奎斯特平滑升级（`signal_remedies.py`）**：
+  - 针对 `v2.4.4` 云端双赛道（ALOHA + PushT）实测暴露的默认 `Savitzky-Golay (window=5, polyorder=2)` 对逐帧反相 `(-1)^t` 奈奎斯特抖动保留 `37.1%` 残余通带（`H(π) = -13/35`）的问题，新增纯 NumPy 零相移**二项式低通核**（`method="binomial"`，`w=5/7/9` 均满足严格奈奎斯特零点 `H(π) == 0.0`、零负旁瓣、保持四元数单位模长 / 欧拉角展开 / 二值夹爪逐字节不变）；
+  - 新增 `select_adaptive_smooth_config`：先用 `SG(w=5, p=2)` 保留正常人类操作尖峰，随后立刻重算 `_detect_action_jerk`，仅在残余抖动仍超标时自动升级至 `binomial(w=5 → w=7)`；100% 向后兼容旧版 `recipe.json`（省略 `method`/`resolved` 时沿用历史行为）。
+- **平滑后残余抖动诚实复核（`metrics.py` / `mutations.py` / `spike_repair.py` / 前端同步）**：
+  - Stage-1 仅对命中 `high_action_jerk` 的轨迹预计算 `recommended_smooth_config`（健康轨迹 0 ms 额外开销），批处理 `smooth_high_jerk` 与前端单条平滑开关自动采纳；
+  - 若平滑后残余抖动仍未达标则显式标记 `resolved=False`，`effective_episode_score_and_grade` 与前端四维看板不再虚假退还 `jerk_pen` 或消除警告。
+- **云端同硬件单变量对照实测（L4 PushT & A100 ALOHA，3 种子 `42/102/202`）**：
+  - **2D PushT（`DiffusionPolicy`, L4 `bf16`）**：Parquet 残余抖动告警清零（`0/159`），`@20k` 较 `v2.4.4` **IoU 显著提升 `+4.88 pp`（`71.5% → 76.4%`, `p=0.0251`）**、`≥80%` 升至 `64.7%`（超越旧 17 规则）、**`≥95%` 达 `48.7%` 精确追平 Clean 上限**，且动作抖动从 `1,045.5` 暴降 **`-47.8%` 至 `546.1`（全场最稳，优于 Clean `590.6`）**；
+  - **3D ALOHA（`ACTPolicy`, A100 `bf16`）**：Parquet 最差残余加速度暴降 **57 倍（`0.185 → 0.00324`，`0/40` 告警）**，下游 600 次全节点均值与 `v2.4.4` 统计打平（`40.8% vs 40.0%`，证明 `ACTPolicy` 100 步动作块对高频手抖钝感，剩余差距由 4/8 未对齐控制滞后主导）。
+
 ## v2.4.4（2026-12-14）· NAS 与非本地挂载全面兼容、异步打开/导出根治 `Failed to fetch`、导出取消与目录浏览加速
 
 - **NAS 映射盘、挂载点与本机局域网 UNC 全面兼容**：

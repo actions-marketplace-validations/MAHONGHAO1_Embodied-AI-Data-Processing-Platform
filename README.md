@@ -11,28 +11,39 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![互动展示页](https://img.shields.io/badge/interactive-mahonghao1.github.io%2Frobodata-c43c1c.svg)](https://mahonghao1.github.io/robodata/)
 
-这是我被机器人遥操数据坑多了以后写的一个本地开源工具（当前版本 **`v2.4.4`**）。
+这是我被机器人遥操数据坑多了以后写的一个本地开源工具（当前版本 **`v2.6.0`**）。
 
 平时录完几百条真机轨迹，最怕里面偷偷混着几条相机冻帧、镜头糊片、传感器突然抽一下、状态和动作对不齐、或者开头结尾几十秒没动弹的废片；也怕把不同天采的 LeRobot 数据合到一起，一进训练就报时间戳错误。
 
 RoboData 跑在你自己电脑上，**默认只读、绝不动源文件**——先把有毛病的轨迹顶到最前面，能修好的按物理规矩尽量救回来，顺手多机位 4×/5× 回放、掐头去尾、零拷贝导出干净训练集。不想装软件，也可以先去 [互动展示页](https://mahonghao1.github.io/robodata/) 直接点波形体验。
 
-![RoboData Studio 15 秒实操演示](docs/assets/robodata-studio-demo.gif)
-*15 秒实录：只读秒开目录 → 23 项体检把坏片排最前面 → 修毛刺并叠出前后波形对比 → 硬链接零拷贝导出。*
+![RoboData Studio v2.6.0 暗黑工作站与 3D 轨迹实操演示](docs/assets/robodata-studio-demo.gif)
+*12 秒实录：暗黑工作站 4 步向导秒开真机 SO-101 样本 → 23 项体检置顶坏片 → 一键切换可拖拽三栏 Pro 工作台 → Three.js WebGL2 3D 空间轨迹点击绯红异常球体直跳 `#101` 飞点帧 → 多摄波形联动回放并采纳裁剪。*
 
-![3D 双臂 ALOHA 同场景 2×2 闭环对比（保留位姿 #1042）](docs/assets/aloha-3d-2x2-eval1042.gif)
-*同一个测试场景（`#1042`）四组同台对比：上面两格，脏数据硬训和「有问题直接删」都没把方块交接过去；下面两格，RoboData 自动修好救回来的模型和全纯净数据一样，稳稳完成了交接。*
+![3D 双臂 ALOHA 同场景 2×2 闭环对比（v2.4.4 保留位姿 #1034）](docs/assets/aloha-3d-2x2-v244.gif)
+*同一个保留场景（`#1034`，官方 `ACTPolicy` 2 万步）四组同台对比：上面两格，脏数据硬训和「旧版 17 规则」都没把方块交接过去（`r=1` 失败）；下面两格，RoboData `v2.4.4` 零标注自动洗完的模型和全纯净上限一样，稳稳完成了双臂交接（`r=4`）。*
 
 ```bash
 # 推荐：独立隔离安装，绝不碰你机器上娇贵的 ROS 2 / PyTorch / numpy 1.26 训练环境
 uv tool install "robodata-workbench[all]"   # 或者：pipx install "robodata-workbench[all]"
 robodata open demo                          # 断网打开内置 2.16 MB 真实 SO-101 双摄小样本
 robodata open /path/to/data                 # 只读打开你自己的目录，绝不改原文件
+robodata mcp                                # 可选：启动官方 MCP Server（stdio），供 Claude Desktop / Cursor / Antigravity 等 AI Agent 直接调用
 robodata desktop-shortcut                   # 可选：在桌面生成无黑框快捷图标，双击即弹独立软件窗口（关窗自动退出）
 ```
 
 <details>
-<summary>展开：pip 安装、多天数据合并命令、Windows/macOS 双击脚本与干净升级</summary>
+<summary>展开：AI Agent 接入（MCP 配置）、pip 安装、多天数据合并命令、Windows/macOS 双击脚本与干净升级</summary>
+
+在 Claude Desktop / Cursor / Antigravity 中直接挂载 `robodata mcp`（暴露 12 个领域工具：6 格式探测、23+1 质检与毒性洞察、单集诊断、无损修片、自定义厂规、VLM 语义打标/检索、3D 轨迹/资产库、确认后导出与合并；所有写盘操作强制 `confirm=true`）：
+
+```json
+{
+  "mcpServers": {
+    "robodata": { "command": "robodata", "args": ["mcp"] }
+  }
+}
+```
 
 兼容 `numpy>=1.26,<3` 与 `pyarrow>=16,<26`（CI 覆盖 Python 3.10 + `numpy 1.26` 最低依赖矩阵）：
 
@@ -77,7 +88,7 @@ robodata merge ./day1_am ./day2_pm -o ./merged_v3 \
 
 ---
 
-## 二、现在版本（`v2.4.4`）到底能帮你干什么？
+## 二、现在版本（`v2.6.0`）到底能帮你干什么？
 
 不堆大词，按你平时打开数据到导出的顺序讲清 5 件实事：
 
@@ -90,7 +101,7 @@ robodata merge ./day1_am ./day2_pm -o ./merged_v3 \
    - 同类轨迹比对（k-NN 近邻）会把疑似抓空、中途放弃、末尾疯狂重抓的轨迹顶到最前面——**只置顶让你花 2 秒拍板，绝不偷偷帮你删。**
 3. **可逆修片 + 波形叠图对比 + 团队轻量接力**
    - 所有裁剪和修复只记在几 KB 的 `recipe.json` 里，原文件一字节不动。修单帧毛刺会先看通道语义：四元数走半球对齐 SLERP、欧拉角走最短弧防卷绕、开关型夹爪绝不瞎插出“半开合 `0.5`”，曲线上能一键叠出修前修后对比。
-   - 支持一键控制滞后对齐、几何保真平滑、4×/5× 不卡顿双摄回放、轻量 3D 轨迹和可选 VLM 视觉助手（不填任何 API Key 断网照常用）。
+   - 支持一键控制滞后对齐、几何保真平滑、4×/5× 不卡顿双摄回放、可拖拽三栏 Pro 工作台 + **Three.js WebGL2 交互式 3D 空间轨迹**（支持拖拽旋转、落地投影与点击绯红异常球体直跳突变帧）、可选 VLM 视觉助手（不填任何 API Key 断网照常用），并与上游开源采集工作台 **[RoboCollect Station v0.4.0](https://github.com/MAHONGHAO1/RoboCollect-Station)** 共享统一暗黑视觉体系与双 MCP 串联。
    - 顶栏点一下就能把当前筛选进度保存下来微信发给同事，或者存到数据盘旁边拔硬盘换电脑接着标；两份进度撞车时会弹出二选一保护，防止手滑覆盖。
 4. **硬链接 `0.2 s` 导出 + 绕开 LeRobot 合并时间戳报错**
    - 逻辑硬链接导出 LeRobot v3.0 约 `0.2 s` 出盘（就算应用了 Lag 对齐或平滑重写了 Parquet，视频依然保持硬链接零拷贝）。
@@ -104,32 +115,42 @@ robodata merge ./day1_am ./day2_pm -o ./merged_v3 \
 
 我一开始也图省事，看到有毛刺、缺尾帧的轨迹就整条扔掉。为了弄清「修好留下来」到底值不值，我拿 **HuggingFace 官方原版 LeRobot**（`ACTPolicy` / `DiffusionPolicy`）在云端做了对照，专门设了一个公平的 **「有问题直接全删」对照组（Arm D）**——它和 RoboData 一样裁头尾发呆，只是遇上毛刺或尾差一律直接扔掉。清洗时**不给工具任何答案**。
 
-### 1. 3D 双臂 ALOHA 抓方块（官方 `ACTPolicy` · 3 个随机种子 × 2 万步）
+### 1. 3D 双臂 ALOHA 抓方块 · `v2.4.4` 五组对照（官方 `ACTPolicy` · A100 `bf16` · 3 种子 × 2 万步）
 
-| 怎么处理这批数据 | 留下的轨迹 | 最好成功率 | 三次分别（`42 / 102 / 202`） | 全程平均 (`N=600`) | 训到一半 (`10k`) | 动作抖动 ↓ |
-| :--- | ---: | ---: | :---: | ---: | ---: | ---: |
-| **A · 原始脏数据** | 56 条 | 20.0% ± 3.5% | `22% / 22% / 16%` | 11.8% | 12.0% | 45.1 rad/s² |
-| **D · 有问题直接全删** | 26 条 | 42.0% ± 10.0% | `42% / 32% / 52%` | 30.8% | 28.7% | 37.3 rad/s² |
-| **B · RoboData 自动修好留下来** | **40 条** | **48.0% ± 10.0%** | **`48% / 38% / 58%`** | **39.2%** | **42.0%** | **37.9 rad/s²** |
-| **C · 全纯净数据（参考天花板）** | 40 条 | 56.0% ± 12.0% | `56% / 44% / 68%` | 48.7% | 51.3% | 35.5 rad/s² |
+这次把 `v2.2–v2.4.4` 新抓的**镜头糊片+强光遮挡**、**电机卡停+关节顶限位**、**控制滞后**和**手部抖动**全混进了 62 条训练集，并专门加了一组 **「旧版 17 规则基线」** 对照：
 
-说白了就是：脏数据硬训基本废了（全程平均才 `11.8%`）；直接全删能好一大截，但一口气扔掉了 14 条本来能救的轨迹，学得慢、上限也矮。RoboData 花 **`36.8 秒`** 把 8 处毛刺和 6 处尾差修好留下来（零漏检、零误删，`100% F1`），三次重训里**每一次最好成绩都刚好比「直接删」高 6 个百分点**，全节点均值显著高 **`+8.3 pp`**（`p = 4.64e-4`），`10k` 步高 **`+13.3 pp`**（`p = 0.0039`）。
+| 怎么处理这批数据 | 不可恢复故障 F1 | 留下轨迹 | 20k 步成功率（3 种子均值） | 三次分别（`42 / 102 / 202`） | 动作抖动 ↓ |
+| :--- | ---: | ---: | ---: | :---: | ---: |
+| **A · 原始脏数据** | — | 62 条 | 31.3% ± 4.2% | `36% / 30% / 28%` | 34.2 rad/s² |
+| **D · 有问题直接全删** | 50.0% | 14 条 | 32.7% ± 8.3% | `30% / 42% / 26%` | 35.8 rad/s² |
+| **V1 · 旧版 17 规则基线** | 50.0%（漏 12 条新故障） | 44 条 | 40.0% ± 10.0% | `30% / 50% / 40%` | 41.1 rad/s² |
+| **B · RoboData `v2.4.4`（零标注）** | **100.0%（零漏检零误删）** | **40 条** | **40.7% ± 6.1%** | **`34% / 42% / 46%`** | **31.7 rad/s²** |
+| **C · 全纯净数据（参考天花板）** | — | 40 条 | 52.0% ± 15.9% | `46% / 40% / 70%` | 29.4 rad/s² |
 
-![3D 双臂 ALOHA 三种子学习曲线、峰值成功率与平滑度](docs/assets/aloha-3d-3seed-benchmark.png)
+说实在话，结果里既有亮眼的地方，也暴露出一个值得立刻改的真问题：
+- **赢在哪**：`v2.4.4` 花 **`22.3 秒`** 做到不可恢复故障 **`100.0% F1`**（旧 17 规则漏掉全部 12 条模糊/遮挡/卡停废片，F1 只有 `50.0%`），把 40 条有效轨迹全救回来；下游 `@20k` 全转移比脏数据高 **`+9.3 pp`**（`p=0.076`）、比直接全删高 **`+8.0 pp`**，而且**动作抖动降到 `31.7 rad/s²`，比旧 17 规则稳了 `22.8%`**（已经贴近纯净上限 `29.4`）。
+- **坦诚说那 `-11.3 pp` 差距从哪来，以及 `v2.4.5` 单变量复测证明了什么**：抽检 `v2.4.4` 导出的 Parquet 发现，8 条极端逐帧反相震荡轨在默认 `Savitzky-Golay (w=5, p=2)` 下留有 `37.1%` 残余抖动（`max_acc=0.185`）。**`v2.4.5` 升级自适应零奈奎斯特二项式平滑 + 平滑后残余复核后，ALOHA 的 Parquet 最差加速度暴降 57 倍至 `0.00324`（`0/40` 告警）**，早期收敛更快（`@5k: 40.7%`，`@10k: 39.3%`，全程 600 次均值 `40.8%` 显著胜脏数据 `p=0.035`），`@20k` 与 `v2.4.4` 统计打平（`40.0%`）——这正好做实了单变量消融：在 `ACTPolicy`（100 步动作块）上剩余差距主要来自 `4/8` 未对齐控制滞后，而同一套 `v2.4.5` 修复在下方 **2D PushT 扩散策略上直接打出了立竿见影的大幅反转**。
 
-### 2. 另外 3 组实测（含零人工注噪的原生真机数据，正反面都摆出来）
+![3D 双臂 ALOHA v2.4.4 五组三种子实测图](docs/assets/aloha-3d-3seed-benchmark.png)
 
-- **2D PushT（`DiffusionPolicy`，50 个固定场景）**：零误删救回 69 条毛病轨迹，推块重合度最高到 **`69.3%`**（追回纯净上限 `88.4%`），动作比脏数据和直接删都更稳。
-- **注噪真机 6-DoF SO-101（`ACTPolicy`）**：对比「直接全删」，平均误差 `L1`、`RMSE`、最差 1% 极端跳变 `p99` 和抖动 **4 项全赢**。有个很隐蔽的坑：只看平均误差 `L1` 时，脏数据看着和纯净数据差不多，但一看真机最怕的极端大跳变（`RMSE` / `p99`）立刻露馅。
-- **不造任何假故障，直接洗官方真机 `lerobot/svla_so101_pickplace`（3 种子、`8k` 步、双 T4）**：40 条全保留，只修了 `3` 处真实单帧毛刺、裁掉 `1,320` 帧原生头尾发呆（`-13.7%`，均分 `89.8 → 97.8`）。
-  - **只看机械臂真正在干活的动作区间（`N=30`）**：3 颗种子全部压低了 `L1`（`4.67° → 4.58°`）、**`RMSE`（`7.43° → 7.31°`，`p=0.045`）**、全局 `p99`（`27.34° → 26.59°`）和**抖动（`-3.48%`，`p=0.017`）**。
-  - **坦诚说另一面**：如果连着 ~13% 静止头尾一起算分，没裁剪的原盘更擅长「开头乖乖坐着不动」（`L1 4.36° vs 4.55°`，`p=0.0017`），但清洗组动作依然更稳（`-4.66%`，`p=0.0071`）。实用经验：如果你的真机部署需要先静止等触发信号，裁剪时记得留 5 帧左右的缓冲边。
-  - 另附只读扫 30 条真实触觉 `TAPTIC` 数据：`2.5 秒` 找出 `27/30` 条里的 `98` 处单帧毛刺（均分 `55.0 → 80.7`，5 条连续多帧异常保守不动）。
+### 2. 另外 5 组云端实测（`v2.4.5` 2D PushT 单变量大反转、导出吞吐、真机 SO-101 与触觉灵巧手 `TAPTIC`）
+
+- **2D PushT 5 组 × 3 种子 + `v2.4.5` 消融（`DiffusionPolicy`，L4 `bf16`）**：`v2.4.4` 虽零标注做到 **`99.2% F1`**（`159/160` 有效轨）且大胜脏数据/全删，但 `@20k` 抖动因 `SG(w=5,p=2)` 残留偏高（`1,046`，IoU `71.5%`）。**`v2.4.5` 单变量换上自适应零奈奎斯特平滑后（同硬件 L4 补跑 3 种子，对照组沿用 `v2.4.4` 确定性基线）**：Parquet 残余告警清零（`0/159`），**`@20k` 较 `v2.4.4` IoU 显著涨 `+4.9 pp` 到 `76.4%`（`p = 0.0251`）**（较脏数据 **`+11.9 pp, p = 3.8e-5`**、较全删 **`+19.3 pp, p = 1.5e-7`**），`≥80%` 升至 **`64.7%`**（反超旧 17 规则 `62.0%`），**`≥95%` 达 `48.7%` 精确追平 Clean 上限（`48.7%`, `p = 1.00`）**，动作抖动从 `1,046` 暴降 **`-47.8%` 至 `546.1`（全场最稳，比 Clean `590.6` 还稳 7.5%！）**。
+- **4 种格式 `640×480` 物理导出（`v2.4.4` 并行管线，T4 NVENC）**：HDF5 **`98.8 img/s`**、RLDS **`104.0 img/s`**、ROS 2 MCAP **`92.4 img/s`**、ROS 1 `.bag` **`111.9 img/s`**，比 `v1.6.1` 快 **`1.7×–2.1×`**，PTS 漂移全为 `0.000 s`，官方 `LeRobotDataset` 全通。
+- **注噪真机 6-DoF SO-101 五组 3 种子（Blackwell RTX PRO 6000 `bf16`）**：`5.48 秒` 完成清洗（均分 `55.3 → 97.8`，不可恢复故障 **`100.0% F1`**）；全段误差 `full_span` 下 **`v2.4.4`（`5.23°`，抖动 `2,710`）明显赢过旧 17 规则（`5.74°`，`3,130`，`-0.52°` / 平稳 `+13.4%`）和直接全删（`5.35°`，`3,106`）**。注：开启全批 `adopt_lag_alignments` 会把训练集动作相对未对齐的离线测试标签前移 ~3 帧（真机 Feetech 舵机固有硬件延迟），所以 `v2.3+` 默认对整批均匀微延迟只挂蓝标提示、不强制移位。
+- **零注噪原生真机 SO-101（`lerobot/svla_so101_pickplace`，Blackwell 3 种子，`v2.4.4` 同批次标定模式）**：`4.84 秒` 把 40 条全保留并从 `89.8` 修到 `100.0`（修 3 处真实毛刺、裁 `-13.7%` 头尾空转）。有效动作段 `@4k` 步提前收敛且**抖动显著降低 `12.3%`（`1,912 vs 2,179°/s²`，`p = 0.0020`）**、`p99` 降 `1.5°`；训到 `@8k` 步原盘追平微胜（`4.55° vs 4.70°`，`p=0.37` NS），且包含静止头尾的全段评测原盘更贴静止边界（`4.49° vs 5.07°`）——如果真机需要静止等指令，裁剪时留 ~5 帧缓冲边。
+- **零注噪真实触觉灵巧手 `TAPTIC`（Franka + 12-DoF xHand + 15 维触觉力，T4 3 种子）**：`27.7 秒` 零标注找出并修掉 `22/24` 条里的 **`87` 处真实触觉力尖峰**（均分 **`53.9 → 88.1`**，硬错 `22 → 4`）。`@6k` 步 3 种子均值统计持平（6 轴机械臂末端完全持平 `0.0287 vs 0.0286`，18 维总误差 `0.0581 vs 0.0572`，Seed 202 `v2.4.4` 反超）——说明修尖峰零副作用，但在 10 Hz 高频捏合灵巧手上批量平滑会把指尖快动作轻微磨圆，更适合在工作台里按条开关。
 
 <details>
-<summary>展开：零注噪真机 SO-101 对比图 & 本地 12 秒自复现质检精度表</summary>
+<summary>展开：2D PushT / 真机 SO-101 / 触觉灵巧手 TAPTIC 实测图 & 本地 12 秒自复现质检精度表</summary>
 
-![零注噪真机 SO-101 三种子双窗口对比图](docs/assets/so101-native-3seed-benchmark.png)
+![2D PushT v2.4.5 自适应平滑消融实测图](docs/assets/pusht-2d-benchmark.png)
+
+![注噪真机 SO-101 v2.4.4 五组三种子对比图](docs/assets/so101-mixed-3seed-benchmark.png)
+
+![零注噪原生真机 SO-101 v2.4.4 三种子双窗口对比图](docs/assets/so101-native-3seed-benchmark.png)
+
+![零注噪真机触觉灵巧手 TAPTIC v2.4.4 三种子实测图](docs/assets/taptic-native-3seed-benchmark.png)
 
 本地 12 秒自测 6 项 `v2.2+` 新质检器：`uv run --locked python scripts/bench_v220_qc_accuracy.py`（[详细真机审计](docs/QC_BENCHMARK.md)）
 
@@ -138,7 +159,7 @@ robodata merge ./day1_am ./day2_pm -o ./merged_v3 \
 | **6 项新质检器**（滞后/卡停/限位/模糊/曝光/遮挡） | **`100.0%` 精确率 / 召回率 / F1（`0` 误报）** | 含正常 0–1 帧伺服与 Delta 负对照；`20/20` 滞后一键对齐回 `0` |
 | **几何保真平滑（SPARC 改善）** | **`-3.151` → `-2.439`（`+0.713`）** | 四元数模长严格保持 `1.0 ± 1e-4`，二值夹爪逐字节不动 |
 | **8 套真实真机数据误报审计** | **健康双臂 MCAP 与实采样本 `0` 误报** | 准确区分真机 SO-101 固有的 ~3 帧伺服滞后 |
-| **4 份可点开复现的 Colab** | [ALOHA](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_01_aloha_and_export_bench.ipynb) · [PushT](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_02_pusht_diffusion.ipynb) · [SO-101 注噪](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_03_so101_real_vla.ipynb) · [SO-101 零注噪](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_04_so101_native_real.ipynb) | [完整统计表](docs/BENCHMARKS_CLOUD.md) |
+| **5 份可点开复现的 Colab** | [ALOHA](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_01_aloha_and_export_bench.ipynb) · [PushT](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_02_pusht_diffusion.ipynb) · [SO-101 注噪](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_03_so101_real_vla.ipynb) · [SO-101 零注噪](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_04_so101_native_real.ipynb) · [TAPTIC 触觉](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_05_taptic_native_real.ipynb) | [完整统计表](docs/BENCHMARKS_CLOUD.md) |
 
 </details>
 
@@ -146,11 +167,11 @@ robodata merge ./day1_am ./day2_pm -o ./merged_v3 \
 
 ## 四、打开软件实际长这样
 
-**1. 体检总览看板 — 23 项实时规则、多模态动作冲突与 8×8 工作空间覆盖热力图**
-![RoboData 四维体检总览看板](docs/assets/studio-v220-overview.png)
+**1. 4 步向导体检总览（默认入口）— 暗黑工作站视觉、23 项实时规则、多模态动作冲突与 8×8 工作空间覆盖**
+![RoboData v2.6.0 四维体检总览看板](docs/assets/studio-v260-overview.png)
 
-**2. 专业模式 — 多摄 4×/5× 同步回放、波形前后修复叠图、3D 轨迹与深度伪彩**
-![RoboData 专业模式、3D PCA 轨迹与 Turbo 伪彩](docs/assets/studio-v201-pro-3d.png)
+**2. 可拖拽三栏 Pro 工作台 — 多摄同步回放、60 fps 波形对比与 Three.js WebGL2 交互式 3D 轨迹（点击红球直跳突变帧）**
+![RoboData v2.6.0 Pro 三栏工作台与 Three.js 3D 轨迹](docs/assets/studio-v260-pro-3d.png)
 
 <details>
 <summary>展开：底层 5 个关键工程取舍源码索引 & GitHub Action CI 配置</summary>
@@ -181,7 +202,7 @@ robodata merge ./day1_am ./day2_pm -o ./merged_v3 \
 ## 五、坦诚说清：什么时候别用它
 
 - **如果你要多人在线协同标注的云端 SaaS**：这不是它的定位。它就是个跑在单机或数采工作站上的本地工具，团队之间靠 `recipe.json` 配方、HTML 报告或共享目录交接，不建账号体系、不收云端月费。
-- **如果你要硬件遥操作录制驱动**：它只管「录完之后 → 开训之前」的体检、修片、合并和转格式，不管底盘/机械臂实时控制。
+- **如果你要硬件遥操作录制驱动**：它只管「录完之后 → 开训之前」的体检、修片、合并和转格式；需要边缘隔离落盘与 MuJoCo 多臂仿真采集，请配合我的上游开源姐妹项目 **[RoboCollect Station](https://github.com/MAHONGHAO1/RoboCollect-Station)**（原生输出 LeRobot v2.1 并支持双 MCP 联动）。
 - **运行要求**：Python `3.10–3.12`，CI 在 Windows、macOS（Apple Silicon）与 Ubuntu 三端全绿验证。
 
 ---
