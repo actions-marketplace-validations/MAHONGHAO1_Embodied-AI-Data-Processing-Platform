@@ -5,13 +5,13 @@
 
 [简体中文（默认）](README.md) | **English**
 
-[![CI](https://github.com/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/actions/workflows/tests.yml/badge.svg)](https://github.com/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/actions/workflows/tests.yml)
+[![CI](https://github.com/MAHONGHAO1/RoboData-Workbench/actions/workflows/tests.yml/badge.svg)](https://github.com/MAHONGHAO1/RoboData-Workbench/actions/workflows/tests.yml)
 [![PyPI](https://img.shields.io/pypi/v/robodata-workbench.svg)](https://pypi.org/project/robodata-workbench/)
 [![Python 3.10–3.12](https://img.shields.io/badge/python-3.10--3.12-blue.svg)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Interactive Showcase](https://img.shields.io/badge/interactive-mahonghao1.github.io%2Frobodata-c43c1c.svg)](https://mahonghao1.github.io/robodata/)
 
-I built RoboData (`v2.6.1`) after losing too many imitation-learning runs to quiet teleoperation data bugs—now with read-only `meta/calibration.json` & `meta/sync_audit.jsonl` inspection, Three.js 3D calibrated camera frustums, and sidecar preservation on export.
+I built RoboData (`v2.6.2`) after losing too many imitation-learning runs to quiet teleoperation data bugs—now with 50 Hz bimanual motion-weighted lag detection & cohort-relative excess-shift alignment, read-only `meta/calibration.json` & `meta/sync_audit.jsonl` inspection, and Three.js 3D calibrated camera frustums.
 
 When you finish recording a few hundred real-robot episodes, a handful almost always hide frozen cameras, blurry frames, 1-frame sensor spikes, state–action lag, or half a minute of dead air before the arm moves. And when you merge two days of LeRobot logs, MP4 timestamp seams love to blow up training.
 
@@ -88,7 +88,7 @@ If you train ACT, Diffusion Policy, or VLA models, you have probably hit these f
 
 ---
 
-## 2. What `v2.6.0` actually does for you
+## 2. What `v2.6.2` actually does for you
 
 1. **Read 6 formats in pure Python + `1.94 s` 5,000-episode open**
    - Open RLDS without TensorFlow and ROS 1 `.bag` without ROS 1 (including sequential recovery of crashed unindexed bags). Dual-arm multi-topic ROS 2 `.mcap` aligns automatically to the primary camera clock.
@@ -114,9 +114,9 @@ Deleting every flawed episode is the easy shortcut—until half an afternoon of 
 
 ### 1. 2D PushT · rescue vs. drop (`DiffusionPolicy` · L4 `bf16` · 3 seeds)
 
-- **`99.2% F1`** fault detection with zero labels; `159/160` valid demos kept.
-- **`76.4%` IoU at `@20k`**: **`+19.3 pp` over drop-only (95% CI `12.9–25.9`, `p = 1.5e-7`)** and **`+11.9 pp` over raw dirty (`p = 3.8e-5`)**; pooled across all checkpoints it still leads drop-only by `+12.3 pp` (`p = 8e-11`).
-- High-precision pushes (IoU `≥95%`) rise from `18.7%` (drop-only) to **`48.7%` (`+30.0 pp`, `p = 1.4e-9`), identical to the clean-data oracle's `48.7%`**; IoU `≥80%` rises from `31.3%` to **`64.7%`**.
+- **`99.2% F1`** fault detection with zero labels; `159/160` valid demos kept (`v2.6.2` cohort excess-lag alignment shifts all `24/24` lagged outliers by exact `+4` frames while preserving inherent servo phase on normal runs).
+- **`77.0%` (`76.95% ± 4.47%`) IoU at `@20k`**: **`+19.9 pp` over drop-only (95% CI `13.9–25.8`, `p = 2.3e-10`)** and **`+12.5 pp` over raw dirty (`p = 1.5e-4`)**; pooled across all checkpoints (`N=600`) it leads drop-only by `+13.6 pp` (`p = 2.4e-16`).
+- High-precision pushes (IoU `≥95%`) rise from `18.7%` (drop-only) to **`50.7%` (`+32.0 pp`, `p = 1.2e-9`), edging past the clean-data oracle's `48.7%`**; rollout action acceleration drops **`-46.3%`** (`1,045.5 → 561.4`).
 
 ### 2. 3D Bimanual ALOHA Cube Transfer · `v2.4.4` 5-Arm Suite (`ACTPolicy` · A100 `bf16` · 3 seeds × 20k steps)
 
@@ -128,20 +128,21 @@ This suite mixes **optical blur + flash occlusion**, **actuator stalls + joint-l
 | **D · Fair drop-only** | 50.0% | 14 | 32.7% ± 8.3% | `30% / 42% / 26%` | 35.8 rad/s² |
 | **V1 · Old 17-rule baseline** | 50.0% (leaked 12) | 44 | 40.0% ± 10.0% | `30% / 50% / 40%` | 41.1 rad/s² |
 | **B · RoboData `v2.4.4` (zero-label)** | **100.0% (0 FP / 0 FN)** | **40** | **40.7% ± 6.1%** | **`34% / 42% / 46%`** | **31.7 rad/s²** |
+| **B++ · RoboData `v2.6.2` (50Hz lag + excess shift)** | **100.0% (0 FP / 0 FN)** | **40** | **46.7% ± 11.5%** | **`40% / 60% / 40%`** | **30.9 rad/s²** |
 | **C · Clean oracle** | — | 40 | 52.0% ± 15.9% | `46% / 40% / 70%` | 29.4 rad/s² |
 
 - **`100.0% F1` on unrecoverable faults in `22.3 s` with zero labels**; the old 17 rules leaked all 12 blur/occlusion/stall failures (`50.0% F1`). All `40/40` valid demos are kept—nearly 3× what drop-only keeps.
-- Rollout acceleration falls to **`31.7 rad/s²`**, `22.8%` smoother than the old 17 rules and close to the clean oracle's `29.4`.
-- With `v2.4.5`'s adaptive zero-Nyquist smoother, worst-case exported acceleration drops another **57×** (`0/40` flagged), and the pooled `5k–20k` success rate (`40.8%`, 600 rollouts) beats raw dirty significantly (`p = 0.035`).
+- **`v2.6.2` lifts 50 Hz bimanual lag recall from `4/8` to `8/8` (100%)**: `@20k` full transfer reaches **`46.7%`**, **`+14.0 pp` over drop-only (95% CI `6.0–22.0`, `p = 0.0010`)** and **`+15.3 pp` over raw dirty (`p = 0.0016`)**, while rollout acceleration drops to **`30.9 rad/s²`** (`24.8%` smoother than the old 17 rules and close to the clean oracle's `29.4`).
+- Adaptive zero-Nyquist smoothing cuts worst-case exported acceleration by **57×** (`0/40` flagged).
 
 ![3D Bimanual ALOHA v2.4.4 5-arm 3-seed benchmark](docs/assets/aloha-3d-3seed-benchmark.png)
 
 ### 3. Real robots, haptics & export throughput
 
 - **4-format `640×480` physical export (`v2.4.4`, T4 NVENC):** HDF5 **`98.8 img/s`**, RLDS **`104.0 img/s`**, ROS 2 MCAP **`92.4 img/s`**, ROS 1 `.bag` **`111.9 img/s`** (`1.7×–2.1×` faster than `v1.6.1`, `0.000 s` PTS drift, `LeRobotDataset len=400` pass).
-- **Fault-injected real 6-DoF SO-101, 5 arms × 3 seeds (Blackwell RTX PRO 6000 `bf16`):** **`100.0% F1`** on unrecoverable faults in `5.48 s` with zero labels (score `55.3 → 97.8`); the trained policy's full-span error is `0.55°` lower than with the old 17 rules (`p = 0.002`).
-- **Zero-injection native real SO-101 (`lerobot/svla_so101_pickplace`, Blackwell, 3 seeds):** 40 real teleop demos audited in `4.84 s` and all kept (`89.8 → 100.0`, 3 real spikes patched, `13.7%` idle trimmed).
-- **Zero-injection real haptic `TAPTIC` (Franka + 12-DoF xHand + 15-axis tactile force, T4, 3 seeds):** **`87` real tactile force spikes patched across `22/24` episodes** in `27.7 s` (`53.9 → 88.1`, hard errors `22 → 4`).
+- **Fault-injected real 6-DoF SO-101, 6 arms × 3 seeds (Blackwell RTX PRO 6000 `bf16`):** **`100.0% F1`** on unrecoverable faults in `5.48 s` with zero labels; `v2.6.2` cohort excess-lag calibration shifts only the `6/6` lagged outlier runs (leaving 26 normal Feetech servo runs unshifted), cutting active-span L1 error from `v2.4.4`'s `5.21°` down to **`4.68° ± 0.02°`** (`-0.52°` vs. `v2.4.4`, `p = 0.00018`; `-0.27°` vs. raw dirty, `p = 0.024`; matching the `4.65°` clean oracle within `0.03°`, `p = 0.92`).
+- **Zero-injection native real SO-101 (`lerobot/svla_so101_pickplace`, Blackwell, 3 seeds):** 40 real teleop demos audited in `4.84 s` and all kept (`89.8 → 100.0`); disabling head-idle trimming (`v2.6.2 No-Trim`) eliminates `96%` of the open-loop start-pose boundary penalty (full-span L1 **`4.51°`** vs. `5.07°` trimmed, matching `4.49°` raw).
+- **Zero-injection real haptic `TAPTIC` (Franka + 12-DoF xHand + 15-axis tactile force, T4, 3 seeds):** **`87` real tactile force spikes patched across `22/24` episodes** in `27.7 s` (`53.9 → 88.1`), lowering held-out 18-DoF L1 error in `v2.6.2` to **`0.0576`** on raw test (**`0.0567`** on spike-cleaned state test, beating raw untouched `0.0583 / 0.0572` on both).
 
 Full paired statistics (every checkpoint and evaluation window) and per-scenario tuning tips (e.g. how many buffer frames to keep when the robot must idle before a command, or when to toggle smoothing on dexterous hands) live in [the full cloud benchmark](docs/BENCHMARKS_CLOUD.md).
 
@@ -163,7 +164,7 @@ Reproduce the 6 new QC detectors locally in 12 s: `uv run --locked python script
 | **6 new QC detectors** (lag / stall / limit / blur / exposure / occlusion) | **`100.0%` Precision / Recall / F1 (`0` FP)** | Includes 0–1 frame servo & Delta-action negative controls; `20/20` lags realigned to `0` |
 | **Geometry-preserving smoothing (SPARC)** | **`-3.151` → `-2.439` (`+0.713`)** | Quaternions stay unit-norm `1.0 ± 1e-4`; binary grippers untouched byte-for-byte |
 | **8 real-robot datasets false-positive audit** | **`0` FP on healthy bimanual MCAP & real captures** | Separates inherent ~3-frame SO-101 servo lag without false blocks |
-| **5 Colab notebooks** | [ALOHA](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_01_aloha_and_export_bench.ipynb) · [PushT](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_02_pusht_diffusion.ipynb) · [SO-101 Injected](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_03_so101_real_vla.ipynb) · [SO-101 Native](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_04_so101_native_real.ipynb) · [TAPTIC Haptic](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_05_taptic_native_real.ipynb) | [Full stats table](docs/BENCHMARKS_CLOUD.md) |
+| **5 Colab notebooks** | [ALOHA](https://colab.research.google.com/github/MAHONGHAO1/RoboData-Workbench/blob/main/notebooks/colab_01_aloha_and_export_bench.ipynb) · [PushT](https://colab.research.google.com/github/MAHONGHAO1/RoboData-Workbench/blob/main/notebooks/colab_02_pusht_diffusion.ipynb) · [SO-101 Injected](https://colab.research.google.com/github/MAHONGHAO1/RoboData-Workbench/blob/main/notebooks/colab_03_so101_real_vla.ipynb) · [SO-101 Native](https://colab.research.google.com/github/MAHONGHAO1/RoboData-Workbench/blob/main/notebooks/colab_04_so101_native_real.ipynb) · [TAPTIC Haptic](https://colab.research.google.com/github/MAHONGHAO1/RoboData-Workbench/blob/main/notebooks/colab_05_taptic_native_real.ipynb) | [Full stats table](docs/BENCHMARKS_CLOUD.md) |
 
 </details>
 
@@ -190,5 +191,5 @@ Reproduce the 6 new QC detectors locally in 12 s: `uv run --locked python script
 
 ## 6. Community & docs
 
-- **Want a free audit on a public dataset or support for your rig's HDF5 / MCAP layout?** Drop it in [Discussions #24](https://github.com/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/discussions/24) or open an [Issue](https://github.com/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/issues).
+- **Want a free audit on a public dataset or support for your rig's HDF5 / MCAP layout?** Drop it in [Discussions #24](https://github.com/MAHONGHAO1/RoboData-Workbench/discussions/24) or open an [Issue](https://github.com/MAHONGHAO1/RoboData-Workbench/issues).
 - **Links:** [Interactive Showcase](https://mahonghao1.github.io/robodata/) · [简体中文 README](README.md) · [23 Rules Reference](docs/RULES.md) · [Cloud Benchmarks](docs/BENCHMARKS_CLOUD.md) · [QC Accuracy Audit](docs/QC_BENCHMARK.md) · [9 Public HF Audit](docs/PUBLIC_STUDIO_AUDIT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)

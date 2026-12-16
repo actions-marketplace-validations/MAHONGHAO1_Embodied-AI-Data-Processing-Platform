@@ -5,13 +5,13 @@
 
 **简体中文（默认）** | [English](README.en.md)
 
-[![CI](https://github.com/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/actions/workflows/tests.yml/badge.svg)](https://github.com/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/actions/workflows/tests.yml)
+[![CI](https://github.com/MAHONGHAO1/RoboData-Workbench/actions/workflows/tests.yml/badge.svg)](https://github.com/MAHONGHAO1/RoboData-Workbench/actions/workflows/tests.yml)
 [![PyPI](https://img.shields.io/pypi/v/robodata-workbench.svg)](https://pypi.org/project/robodata-workbench/)
 [![Python 3.10–3.12](https://img.shields.io/badge/python-3.10--3.12-blue.svg)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![互动展示页](https://img.shields.io/badge/interactive-mahonghao1.github.io%2Frobodata-c43c1c.svg)](https://mahonghao1.github.io/robodata/)
 
-这是我被机器人遥操数据坑多了以后写的一个本地开源工具（当前版本 **`v2.6.1`**，新增上游 `meta/calibration.json` + `meta/sync_audit.jsonl` 只读解析、Three.js 3D 标定相机视锥体与导出透传）。
+这是我被机器人遥操数据坑多了以后写的一个本地开源工具（当前版本 **`v2.6.2`**，新增 50Hz 双臂运动加权相位滞后检测与批次相对超额延迟对齐、上游 `meta/calibration.json` + `meta/sync_audit.jsonl` 只读解析与 Three.js 3D 标定相机视锥体）。
 
 平时录完几百条真机轨迹，最怕里面偷偷混着几条相机冻帧、镜头糊片、传感器突然抽一下、状态和动作对不齐、或者开头结尾几十秒没动弹的废片；也怕把不同天采的 LeRobot 数据合到一起，一进训练就报时间戳错误。
 
@@ -88,7 +88,7 @@ robodata merge ./day1_am ./day2_pm -o ./merged_v3 \
 
 ---
 
-## 二、现在版本（`v2.6.0`）到底能帮你干什么？
+## 二、现在版本（`v2.6.2`）到底能帮你干什么？
 
 不堆大词，按你平时打开数据到导出的顺序讲清 5 件实事：
 
@@ -117,9 +117,9 @@ robodata merge ./day1_am ./day2_pm -o ./merged_v3 \
 
 ### 1. 2D PushT · 修好留下来 vs 直接全删（官方 `DiffusionPolicy` · L4 `bf16` · 3 种子）
 
-- 零标注找出故障 **`99.2% F1`**，`160` 条里救回 `159` 条有效轨迹。
-- 训到 `@20k` 步 IoU **`76.4%`**：比直接全删高 **`+19.3 pp`（95% CI `12.9–25.9`，`p = 1.5e-7`）**，比原始脏数据高 **`+11.9 pp`（`p = 3.8e-5`）**；把全部检查点合起来看，比直接全删仍高 `+12.3 pp`（`p = 8e-11`）。
-- 高精度推到位（IoU `≥95%`）的比例从直接全删的 `18.7%` 提到 **`48.7%`（`+30.0 pp`，`p = 1.4e-9`），与全纯净数据训出来的 `48.7%` 相同**；IoU `≥80%` 从 `31.3%` 提到 **`64.7%`**。
+- 零标注找出故障 **`99.2% F1`**，`160` 条里救回 `159` 条有效轨迹（`v2.6.2` 批次相对超额延迟对齐精准平移 `24/24` 条滞后异常轨 `+4` 帧，保留正常轨迹固有伺服相位）。
+- 训到 `@20k` 步 IoU **`77.0%`（`76.95% ± 4.47%`）**：比直接全删高 **`+19.9 pp`（95% CI `13.9–25.8`，`p = 2.3e-10`）**，比原始脏数据高 **`+12.5 pp`（`p = 1.5e-4`）**；把全部检查点（`N=600`）合起来看，比直接全删仍高 `+13.6 pp`（`p = 2.4e-16`）。
+- 高精度推到位（IoU `≥95%`）的比例从直接全删的 `18.7%` 提到 **`50.7%`（`+32.0 pp`，`p = 1.2e-9`），略超全纯净数据训出来的 `48.7%`**；动作加速度抖动从 `v2.4.4` 的 `1,045.5` 压低 **`-46.3%` 至 `561.4`**。
 
 ### 2. 3D 双臂 ALOHA 抓方块 · `v2.4.4` 五组对照（官方 `ACTPolicy` · A100 `bf16` · 3 种子 × 2 万步）
 
@@ -131,20 +131,21 @@ robodata merge ./day1_am ./day2_pm -o ./merged_v3 \
 | **D · 有问题直接全删** | 50.0% | 14 条 | 32.7% ± 8.3% | `30% / 42% / 26%` | 35.8 rad/s² |
 | **V1 · 旧版 17 规则基线** | 50.0%（漏 12 条新故障） | 44 条 | 40.0% ± 10.0% | `30% / 50% / 40%` | 41.1 rad/s² |
 | **B · RoboData `v2.4.4`（零标注）** | **100.0%（零漏检零误删）** | **40 条** | **40.7% ± 6.1%** | **`34% / 42% / 46%`** | **31.7 rad/s²** |
+| **B++ · RoboData `v2.6.2`（50Hz 滞后+超额对齐）** | **100.0%（零漏检零误删）** | **40 条** | **46.7% ± 11.5%** | **`40% / 60% / 40%`** | **30.9 rad/s²** |
 | **C · 全纯净数据（参考天花板）** | — | 40 条 | 52.0% ± 15.9% | `46% / 40% / 70%` | 29.4 rad/s² |
 
 - **`22.3 秒`零标注揪出全部不可恢复故障（F1 `100.0%`）**，旧 17 规则漏掉 12 条模糊/遮挡/卡停废片（F1 `50.0%`）；40 条有效轨迹全部救回，留下的数据是直接全删的近 3 倍。
-- 动作抖动降到 **`31.7 rad/s²`**，比旧 17 规则稳 `22.8%`，贴近纯净上限 `29.4`。
-- `v2.4.5` 升级自适应零奈奎斯特平滑后，导出轨迹最差加速度再压低 **57 倍**（`0/40` 告警），`5k–20k` 全程 600 次评测均值 `40.8%`，显著高于脏数据（`p = 0.035`）。
+- **`v2.6.2` 把 50Hz 双臂控制滞后召回率从 `4/8` 拉满到 `8/8`（100%）**：`@20k` 步成功率达到 **`46.7%`**，比直接全删高 **`+14.0 pp`（95% CI `6.0–22.0`，`p = 0.0010`）**，比原始脏数据高 **`+15.3 pp`（`p = 0.0016`）**，同时动作抖动压到 **`30.9 rad/s²`**（比旧 17 规则稳 `24.8%`，贴近纯净上限 `29.4`）。
+- 自适应零奈奎斯特平滑把导出轨迹最差加速度压低 **57 倍**（`0/40` 告警）。
 
 ![3D 双臂 ALOHA v2.4.4 五组三种子实测图](docs/assets/aloha-3d-3seed-benchmark.png)
 
 ### 3. 真机、触觉与导出吞吐
 
 - **4 种格式 `640×480` 物理导出（`v2.4.4` 并行管线，T4 NVENC）**：HDF5 **`98.8 img/s`**、RLDS **`104.0 img/s`**、ROS 2 MCAP **`92.4 img/s`**、ROS 1 `.bag` **`111.9 img/s`**，比 `v1.6.1` 快 **`1.7×–2.1×`**，PTS 漂移全为 `0.000 s`，官方 `LeRobotDataset` 全通。
-- **注噪真机 6-DoF SO-101 五组 3 种子（Blackwell RTX PRO 6000 `bf16`）**：`5.48 秒` 完成清洗，零标注揪出全部不可恢复故障（**`100.0% F1`**），均分 `55.3 → 97.8`；训出来的策略全段误差比旧 17 规则低 `0.55°`（`p = 0.002`）。
-- **零注噪原生真机 SO-101（`lerobot/svla_so101_pickplace`，Blackwell 3 种子）**：`4.84 秒` 体检完 40 条真实遥操轨迹并全部保留，均分 `89.8 → 100.0`（修 3 处真实毛刺、裁掉 `13.7%` 头尾空转）。
-- **零注噪真实触觉灵巧手 `TAPTIC`（Franka + 12-DoF xHand + 15 维触觉力，T4 3 种子）**：`27.7 秒` 零标注修掉 `22/24` 条里的 **`87` 处真实触觉力尖峰**（均分 **`53.9 → 88.1`**，硬错 `22 → 4`）。
+- **注噪真机 6-DoF SO-101 六组 3 种子（Blackwell RTX PRO 6000 `bf16`）**：`5.48 秒` 完成清洗，零标注揪出全部不可恢复故障（**`100.0% F1`**）；`v2.6.2` 批次相对超额延迟校准仅平移 `6/6` 条滞后异常轨（不再误移 26 条正常 Feetech 舵机伺服轨），把动作区 L1 误差从 `v2.4.4` 的 `5.21°` 压低至 **`4.68° ± 0.02°`**（较 `v2.4.4` 低 `0.52°`，`p = 0.00018`；较原始脏数据低 `0.27°`，`p = 0.024`；与全纯净真机上限 `4.65°` 统计无异，`p = 0.92`）。
+- **零注噪原生真机 SO-101（`lerobot/svla_so101_pickplace`，Blackwell 3 种子）**：`4.84 秒` 体检完 40 条真实遥操轨迹并全部保留，均分 `89.8 → 100.0`；`v2.6.2` 关闭头尾空转裁剪（`No-Trim`）仅做毛刺与零奈奎斯特平滑时，消除了 `96%` 的开环起始静止边界偏移（整段 L1 **`4.51°`** vs 裁剪版 `5.07°`，贴平原盘 `4.49°`）。
+- **零注噪真实触觉灵巧手 `TAPTIC`（Franka + 12-DoF xHand + 15 维触觉力，T4 3 种子）**：`27.7 秒` 零标注修掉 `22/24` 条里的 **`87` 处真实触觉力尖峰**（均分 **`53.9 → 88.1`**），`v2.6.2` 在不伤 10 Hz 灵巧手指捏合陡峭度的前提下，全 18 维测试集 L1 降至 **`0.0576`**（去毛刺状态集 **`0.0567`**，双双优于原盘 `0.0583 / 0.0572`）。
 
 每组的完整配对统计（含各训练步数、各评测窗口）和按场景的参数建议（比如真机需要静止等指令时裁剪留几帧缓冲、灵巧手怎么开平滑），见 [完整云端实验](docs/BENCHMARKS_CLOUD.md)。
 
@@ -166,7 +167,7 @@ robodata merge ./day1_am ./day2_pm -o ./merged_v3 \
 | **6 项新质检器**（滞后/卡停/限位/模糊/曝光/遮挡） | **`100.0%` 精确率 / 召回率 / F1（`0` 误报）** | 含正常 0–1 帧伺服与 Delta 负对照；`20/20` 滞后一键对齐回 `0` |
 | **几何保真平滑（SPARC 改善）** | **`-3.151` → `-2.439`（`+0.713`）** | 四元数模长严格保持 `1.0 ± 1e-4`，二值夹爪逐字节不动 |
 | **8 套真实真机数据误报审计** | **健康双臂 MCAP 与实采样本 `0` 误报** | 准确区分真机 SO-101 固有的 ~3 帧伺服滞后 |
-| **5 份可点开复现的 Colab** | [ALOHA](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_01_aloha_and_export_bench.ipynb) · [PushT](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_02_pusht_diffusion.ipynb) · [SO-101 注噪](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_03_so101_real_vla.ipynb) · [SO-101 零注噪](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_04_so101_native_real.ipynb) · [TAPTIC 触觉](https://colab.research.google.com/github/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/blob/main/notebooks/colab_05_taptic_native_real.ipynb) | [完整统计表](docs/BENCHMARKS_CLOUD.md) |
+| **5 份可点开复现的 Colab** | [ALOHA](https://colab.research.google.com/github/MAHONGHAO1/RoboData-Workbench/blob/main/notebooks/colab_01_aloha_and_export_bench.ipynb) · [PushT](https://colab.research.google.com/github/MAHONGHAO1/RoboData-Workbench/blob/main/notebooks/colab_02_pusht_diffusion.ipynb) · [SO-101 注噪](https://colab.research.google.com/github/MAHONGHAO1/RoboData-Workbench/blob/main/notebooks/colab_03_so101_real_vla.ipynb) · [SO-101 零注噪](https://colab.research.google.com/github/MAHONGHAO1/RoboData-Workbench/blob/main/notebooks/colab_04_so101_native_real.ipynb) · [TAPTIC 触觉](https://colab.research.google.com/github/MAHONGHAO1/RoboData-Workbench/blob/main/notebooks/colab_05_taptic_native_real.ipynb) | [完整统计表](docs/BENCHMARKS_CLOUD.md) |
 
 </details>
 
@@ -192,7 +193,7 @@ robodata merge ./day1_am ./day2_pm -o ./merged_v3 \
 | **4×/5× 多摄播放冻死** | 高频改 `<img src>` / `<video>.currentTime` 堵死连接池和解码器 | 单通道离屏跳帧器 `LatestFrameImage` + `!seeking` 冷却同步 | [LatestFrameImage.tsx](frontend/src/studio/components/LatestFrameImage.tsx) · [useStudioPlayback.ts](frontend/src/studio/useStudioPlayback.ts) |
 
 ```yaml
-- uses: MAHONGHAO1/Embodied-AI-Data-Processing-Platform@main
+- uses: MAHONGHAO1/RoboData-Workbench@main
   with:
     data-root: datasets/my-lerobot-run
     source: so100
@@ -217,7 +218,7 @@ robodata merge ./day1_am ./day2_pm -o ./merged_v3 \
 
 ## 六、一起交流与共建
 
-- **想让我免费帮你扫一份公开集，或者适配你们真机的 HDF5 / MCAP 结构？** 直接丢到 [Discussions #24](https://github.com/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/discussions/24) 或提 [Issue](https://github.com/MAHONGHAO1/Embodied-AI-Data-Processing-Platform/issues)。
+- **想让我免费帮你扫一份公开集，或者适配你们真机的 HDF5 / MCAP 结构？** 直接丢到 [Discussions #24](https://github.com/MAHONGHAO1/RoboData-Workbench/discussions/24) 或提 [Issue](https://github.com/MAHONGHAO1/RoboData-Workbench/issues)。
 - **更多文档**：[互动展示页](https://mahonghao1.github.io/robodata/) · [English README](README.en.md) · [23 项规则明细](docs/RULES.md) · [完整云端实验](docs/BENCHMARKS_CLOUD.md) · [v2.2+ 真机精度审计](docs/QC_BENCHMARK.md) · [9 个公开集抽查](docs/PUBLIC_STUDIO_AUDIT.md) · [路线图](docs/ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [更新日志](CHANGELOG.md) · [MIT 协议](LICENSE)
 - **国内同行交流（小红书「具身数据交流群」）**：欢迎打开小红书扫码进来吐槽真机数采、洗数据、LeRobot 合并踩过的坑（二维码有效期至 `2027-01-08`）：
 
